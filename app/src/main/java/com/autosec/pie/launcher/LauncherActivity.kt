@@ -1,6 +1,9 @@
 package com.autosec.pie.launcher
 
 import android.content.Intent
+import androidx.compose.animation.*
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.os.*
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.*
@@ -42,13 +45,23 @@ fun LauncherTheme(content: @Composable () -> Unit) {
 
 @Composable
 fun Shell() {
-    BackHandler { } // a home screen has nowhere to go back to
-    Row(Modifier.fillMaxSize().safeDrawingPadding()) { Bar() }
+    var drawer by rememberSaveable { mutableStateOf(false) }
+    BackHandler { drawer = false }
+    Row(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Bar(onApps = { drawer = !drawer })
+        // The panel grows out of the bar, as Caelestia's drawers do.
+        AnimatedVisibility(drawer, enter = expandHorizontally(spring(0.8f, 300f)), exit = shrinkHorizontally()) {
+            Surface(Modifier.fillMaxSize().padding(start = 8.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)) {
+                AppDrawer(onLaunched = { drawer = false })
+            }
+        }
+    }
 }
 
 /** Caelestia's vertical edge bar, sized for touch. */
 @Composable
-fun Bar() {
+fun Bar(onApps: () -> Unit) {
     val context = LocalContext.current
     val now by produceState(Date()) {
         while (true) { value = Date(); delay(60_000 - System.currentTimeMillis() % 60_000) }
@@ -63,6 +76,9 @@ fun Bar() {
         Column(Modifier.padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             FilledIconButton({ context.startActivity(Intent(context, TermuxActivity::class.java)) }, Modifier.size(48.dp)) {
                 Icon(Icons.Rounded.Terminal, "Open terminal")
+            }
+            FilledTonalIconButton(onApps, Modifier.padding(top = 8.dp).size(48.dp)) {
+                Icon(Icons.Rounded.Apps, "Show apps")
             }
             Spacer(Modifier.weight(1f))
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
