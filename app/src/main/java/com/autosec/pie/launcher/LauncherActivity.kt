@@ -8,6 +8,9 @@ import android.os.*
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.*
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
@@ -59,7 +62,19 @@ fun Shell(homePresses: Int = 0) {
     LaunchedEffect(homePresses) {
         if (homePresses != seen) { drawer = false; dash = false; seen = homePresses }
     }
-    Row(Modifier.fillMaxSize().safeDrawingPadding()) {
+    var drag by remember { mutableFloatStateOf(0f) }
+    val threshold = with(LocalDensity.current) { 72.dp.toPx() }
+    // Swipe up for apps, down for the dashboard.
+    val swipes = Modifier.pointerInput(threshold) {
+        detectVerticalDragGestures(
+            onDragStart = { drag = 0f },
+            onDragEnd = {
+                if (drag < -threshold) { drawer = true; dash = false }
+                else if (drag > threshold) { dash = true; drawer = false }
+            },
+        ) { _, amount -> drag += amount }
+    }
+    Row(Modifier.fillMaxSize().then(swipes).safeDrawingPadding()) {
         Bar(onApps = { drawer = !drawer; dash = false },
             onClock = { dash = drawer || !dash; drawer = false })
         AnimatedVisibility(dash, enter = expandVertically(spring(0.8f, 300f)), exit = shrinkVertically()) {
