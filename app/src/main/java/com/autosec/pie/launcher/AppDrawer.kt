@@ -4,6 +4,9 @@ import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Handler
+import android.os.Looper
+import android.os.UserHandle
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -29,7 +32,19 @@ fun AppDrawer(onLaunched: () -> Unit) {
     val context = LocalContext.current
     val service = remember { context.getSystemService(LauncherApps::class.java) }
     var query by remember { mutableStateOf("") }
-    val apps by produceState(emptyList<App>()) {
+    var version by remember { mutableIntStateOf(0) }
+    DisposableEffect(service) {
+        val callback = object : LauncherApps.Callback() {
+            override fun onPackageAdded(p: String, u: UserHandle) { version++ }
+            override fun onPackageRemoved(p: String, u: UserHandle) { version++ }
+            override fun onPackageChanged(p: String, u: UserHandle) { version++ }
+            override fun onPackagesAvailable(p: Array<out String>, u: UserHandle, replacing: Boolean) { version++ }
+            override fun onPackagesUnavailable(p: Array<out String>, u: UserHandle, replacing: Boolean) { version++ }
+        }
+        service.registerCallback(callback, Handler(Looper.getMainLooper()))
+        onDispose { service.unregisterCallback(callback) }
+    }
+    val apps by produceState(emptyList<App>(), version) {
         value = withContext(Dispatchers.IO) {
             service.profiles.flatMap { service.getActivityList(null, it) }.map {
                 val icon = it.getBadgedIcon(0)

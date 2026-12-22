@@ -23,9 +23,16 @@ import java.util.Date
 import kotlinx.coroutines.delay
 
 class LauncherActivity : ComponentActivity() {
+    private var homePresses by mutableIntStateOf(0)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) homePresses++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { LauncherTheme { Shell() } }
+        setContent { LauncherTheme { Shell(homePresses) } }
     }
 }
 
@@ -44,10 +51,14 @@ fun LauncherTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-fun Shell() {
+fun Shell(homePresses: Int = 0) {
     var drawer by rememberSaveable { mutableStateOf(false) }
     var dash by rememberSaveable { mutableStateOf(false) }
     BackHandler { drawer = false; dash = false }
+    var seen by rememberSaveable { mutableIntStateOf(homePresses) }
+    LaunchedEffect(homePresses) {
+        if (homePresses != seen) { drawer = false; dash = false; seen = homePresses }
+    }
     Row(Modifier.fillMaxSize().safeDrawingPadding()) {
         Bar(onApps = { drawer = !drawer; dash = false },
             onClock = { dash = drawer || !dash; drawer = false })
