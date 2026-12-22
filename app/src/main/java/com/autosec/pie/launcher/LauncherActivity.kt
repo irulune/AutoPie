@@ -1,0 +1,77 @@
+package com.autosec.pie.launcher
+
+import android.content.Intent
+import android.os.*
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.*
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import com.termux.app.TermuxActivity
+import java.util.Date
+import kotlinx.coroutines.delay
+
+class LauncherActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { LauncherTheme { Shell() } }
+    }
+}
+
+/** Wallpaper colours on Android 12+, Material defaults below. */
+@Composable
+fun LauncherTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val dark = isSystemInDarkTheme()
+    val colors = when {
+        Build.VERSION.SDK_INT >= 31 && dark -> dynamicDarkColorScheme(context)
+        Build.VERSION.SDK_INT >= 31 -> dynamicLightColorScheme(context)
+        dark -> darkColorScheme()
+        else -> lightColorScheme()
+    }
+    MaterialTheme(colorScheme = colors, content = content)
+}
+
+@Composable
+fun Shell() {
+    BackHandler { } // a home screen has nowhere to go back to
+    Row(Modifier.fillMaxSize().safeDrawingPadding()) { Bar() }
+}
+
+/** Caelestia's vertical edge bar, sized for touch. */
+@Composable
+fun Bar() {
+    val context = LocalContext.current
+    val now by produceState(Date()) {
+        while (true) { value = Date(); delay(60_000 - System.currentTimeMillis() % 60_000) }
+    }
+    val hour = if (android.text.format.DateFormat.is24HourFormat(context)) "HH" else "hh"
+    fun fmt(p: String) = android.text.format.DateFormat.format(p, now).toString()
+    Surface(
+        Modifier.fillMaxHeight().width(64.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+    ) {
+        Column(Modifier.padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            FilledIconButton({ context.startActivity(Intent(context, TermuxActivity::class.java)) }, Modifier.size(48.dp)) {
+                Icon(Icons.Rounded.Terminal, "Open terminal")
+            }
+            Spacer(Modifier.weight(1f))
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+                Column(Modifier.width(48.dp).padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(fmt(hour), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(fmt("mm"), style = MaterialTheme.typography.titleLarge)
+                    Text(fmt("EEE d"), style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
