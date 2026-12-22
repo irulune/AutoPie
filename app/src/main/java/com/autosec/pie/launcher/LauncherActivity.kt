@@ -46,9 +46,15 @@ fun LauncherTheme(content: @Composable () -> Unit) {
 @Composable
 fun Shell() {
     var drawer by rememberSaveable { mutableStateOf(false) }
-    BackHandler { drawer = false }
+    var dash by rememberSaveable { mutableStateOf(false) }
+    BackHandler { drawer = false; dash = false }
     Row(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Bar(onApps = { drawer = !drawer })
+        Bar(onApps = { drawer = !drawer; dash = false },
+            onClock = { dash = drawer || !dash; drawer = false })
+        AnimatedVisibility(dash, enter = expandVertically(spring(0.8f, 300f)), exit = shrinkVertically()) {
+            Surface(Modifier.fillMaxWidth().padding(start = 8.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)) { Dashboard() }
+        }
         // The panel grows out of the bar, as Caelestia's drawers do.
         AnimatedVisibility(drawer, enter = expandHorizontally(spring(0.8f, 300f)), exit = shrinkHorizontally()) {
             Surface(Modifier.fillMaxSize().padding(start = 8.dp), color = MaterialTheme.colorScheme.surfaceContainer,
@@ -61,7 +67,7 @@ fun Shell() {
 
 /** Caelestia's vertical edge bar, sized for touch. */
 @Composable
-fun Bar(onApps: () -> Unit) {
+fun Bar(onApps: () -> Unit, onClock: () -> Unit) {
     val context = LocalContext.current
     val now by produceState(Date()) {
         while (true) { value = Date(); delay(60_000 - System.currentTimeMillis() % 60_000) }
@@ -81,7 +87,7 @@ fun Bar(onApps: () -> Unit) {
                 Icon(Icons.Rounded.Apps, "Show apps")
             }
             Spacer(Modifier.weight(1f))
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+            Surface(onClick = onClock, shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
                 Column(Modifier.width(48.dp).padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(fmt(hour), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(fmt("mm"), style = MaterialTheme.typography.titleLarge)
